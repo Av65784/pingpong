@@ -8,81 +8,94 @@
   <style>
     :root { color-scheme: dark; --bg:#07111f; --panel:#101d2e; --muted:#91a4ba; --text:#edf5ff; --cyan:#53e0d0; --pink:#ff6b91; --line:#263850; }
     * { box-sizing:border-box; }
-    body { margin:0; min-height:100vh; padding:24px; background:radial-gradient(ellipse at 50% -20%,#193653 0,transparent 58%),var(--bg); color:var(--text); font:15px/1.5 system-ui,-apple-system,Segoe UI,sans-serif; }
-    main { max-width:1100px; margin:auto; }
-    header { display:flex; align-items:center; justify-content:space-between; gap:16px; margin:0 0 18px; }
-    h1 { margin:0; font-size:clamp(1.6rem,4vw,2.4rem); letter-spacing:-.04em; }
-    .tag { color:var(--cyan); font-size:.78rem; font-weight:750; letter-spacing:.12em; text-transform:uppercase; }
-    .layout { display:grid; grid-template-columns:minmax(0,1fr) 300px; gap:18px; align-items:start; }
-    .card { background:linear-gradient(145deg,rgba(18,34,53,.96),rgba(12,24,39,.96)); border:1px solid var(--line); border-radius:16px; box-shadow:0 18px 50px #0003; }
-    .game-card { padding:14px; }
-    .scorebar { display:flex; justify-content:center; align-items:center; gap:24px; padding:2px 0 12px; font-size:.82rem; color:var(--muted); text-transform:uppercase; letter-spacing:.1em; }
-    .score { color:var(--text); font-size:1.55rem; font-variant-numeric:tabular-nums; font-weight:800; letter-spacing:0; margin-left:7px; }
+    html, body { width:100%; height:100%; margin:0; overflow:hidden; }
+    body { background:radial-gradient(ellipse at 50% -20%,#193653 0,transparent 58%),var(--bg); color:var(--text); font:15px/1.5 system-ui,-apple-system,Segoe UI,sans-serif; }
+    main { height:100dvh; display:flex; flex-direction:column; padding:12px 16px; }
+    header { flex:none; display:flex; align-items:center; justify-content:space-between; gap:16px; margin:0 0 10px; }
+    h1 { margin:0; font-size:clamp(1.35rem,3vw,2rem); letter-spacing:-.04em; }
+    .tag { color:var(--cyan); font-size:.75rem; font-weight:750; letter-spacing:.12em; text-transform:uppercase; }
+    .header-actions { display:flex; align-items:center; gap:10px; }
+    .layout { flex:1; min-height:0; display:grid; grid-template-columns:minmax(0,1fr) 340px; gap:12px; }
+    .card { background:linear-gradient(145deg,rgba(18,34,53,.96),rgba(12,24,39,.96)); border:1px solid var(--line); border-radius:14px; box-shadow:0 18px 50px #0003; }
+    .game-card { min-width:0; min-height:0; padding:12px; display:flex; flex-direction:column; }
+    .scorebar { flex:none; display:flex; justify-content:center; align-items:center; gap:24px; padding:0 0 8px; font-size:.82rem; color:var(--muted); text-transform:uppercase; letter-spacing:.1em; }
+    .score { color:var(--text); font-size:1.45rem; font-variant-numeric:tabular-nums; font-weight:800; letter-spacing:0; margin-left:7px; }
     .score.human { color:var(--cyan); } .score.bot { color:var(--pink); }
-    canvas { display:block; width:100%; height:auto; aspect-ratio:5/3; border-radius:10px; background:#081421; }
-    .game-hint { display:flex; justify-content:space-between; gap:12px; margin:10px 2px 0; color:var(--muted); font-size:.82rem; }
-    aside { display:grid; gap:14px; }
-    .side-card { padding:16px; }
-    h2 { margin:0 0 10px; font-size:1rem; }
-    p { margin:8px 0; color:var(--muted); font-size:.86rem; }
-    button { display:block; width:100%; margin-top:9px; border:1px solid #3b5672; border-radius:9px; padding:10px 12px; background:#172a40; color:var(--text); font:inherit; font-weight:700; cursor:pointer; transition:.15s ease; }
+    canvas#game { display:block; width:100%; height:0; flex:1; min-height:0; border-radius:10px; background:#081421; }
+    .game-hint { flex:none; display:flex; justify-content:space-between; gap:12px; margin:8px 2px 0; color:var(--muted); font-size:.8rem; }
+    aside { min-height:0; overflow:auto; display:grid; align-content:start; gap:10px; }
+    .side-card { padding:13px; }
+    h2 { margin:0 0 7px; font-size:1rem; }
+    p { margin:6px 0; color:var(--muted); font-size:.82rem; }
+    button { display:block; width:100%; margin-top:8px; border:1px solid #3b5672; border-radius:9px; padding:9px 11px; background:#172a40; color:var(--text); font:inherit; font-weight:700; cursor:pointer; transition:transform .15s,background .15s; }
     button:hover:not(:disabled) { background:#203b56; border-color:#607f9e; transform:translateY(-1px); }
     button.primary { color:#061b1b; border-color:var(--cyan); background:var(--cyan); }
     button.primary:hover:not(:disabled) { background:#7cecdf; }
     button:disabled { opacity:.5; cursor:not-allowed; }
-    .status { display:flex; align-items:flex-start; gap:8px; margin-top:10px; color:var(--muted); font-size:.82rem; overflow-wrap:anywhere; }
+    .button-row { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+    .button-row button { margin-top:8px; }
+    .status { display:flex; align-items:flex-start; gap:8px; margin-top:8px; color:var(--muted); font-size:.79rem; overflow-wrap:anywhere; }
     .dot { flex:none; width:9px; height:9px; margin-top:5px; border-radius:50%; background:#71839a; }
     .dot.ok { background:#45d49d; box-shadow:0 0 10px #45d49d66; } .dot.warn { background:#ffbe55; }
-    .video-wrap { display:none; margin-top:12px; overflow:hidden; border:1px solid var(--line); border-radius:9px; background:#000; }
+    .video-wrap { display:none; position:relative; width:100%; margin-top:10px; overflow:hidden; border:1px solid var(--line); border-radius:9px; background:#000; aspect-ratio:4/3; }
     .video-wrap.visible { display:block; }
-    video { display:block; width:100%; max-height:160px; object-fit:cover; transform:scaleX(-1); }
-    .control-note { padding:10px 11px; border-radius:8px; background:#0a1726; color:var(--muted); font-size:.8rem; }
+    video, #handOverlay { position:absolute; inset:0; display:block; width:100%; height:100%; object-fit:contain; }
+    video { transform:scaleX(-1); }
+    #handOverlay { pointer-events:none; }
+    .control-note { padding:8px 10px; border-radius:8px; background:#0a1726; color:var(--muted); font-size:.78rem; }
     .control-note strong { color:var(--text); }
-    .divider { height:1px; background:var(--line); margin:14px 0; }
-    .range-row { display:grid; grid-template-columns:1fr 54px; align-items:center; gap:10px; margin:8px 0; color:var(--muted); font-size:.8rem; }
+    .divider { height:1px; background:var(--line); margin:10px 0; }
+    .range-row { display:grid; grid-template-columns:1fr 54px; align-items:center; gap:10px; margin:7px 0; color:var(--muted); font-size:.78rem; }
     input[type=range] { width:100%; accent-color:var(--pink); }
     input[type=number] { width:54px; padding:5px; border:1px solid var(--line); border-radius:6px; background:#0a1726; color:var(--text); }
-    .small { font-size:.76rem; }
-    .footer { margin:16px 2px 0; color:var(--muted); font-size:.78rem; text-align:center; }
-    @media(max-width:800px) { body{padding:14px} .layout{grid-template-columns:1fr} aside{grid-template-columns:repeat(auto-fit,minmax(240px,1fr))} }
-    @media(max-width:460px) { .game-card{padding:9px} .game-hint{font-size:.72rem} .scorebar{gap:12px} }
+    .small { font-size:.73rem; }
+    .footer { flex:none; margin:7px 2px 0; color:var(--muted); font-size:.72rem; text-align:center; }
+    @media(max-width:850px) {
+      html,body { height:auto; min-height:100%; overflow:auto; }
+      main { min-height:100dvh; height:auto; padding:10px; }
+      .layout { flex:none; grid-template-columns:1fr; }
+      .game-card { min-height:55vh; }
+      canvas#game { height:auto; flex:none; aspect-ratio:5/3; }
+      aside { overflow:visible; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); }
+    }
+    @media(max-width:460px) { .game-card{padding:8px} .game-hint{font-size:.7rem} .scorebar{gap:12px} .header-actions .tag{display:none} }
   </style>
 </head>
 <body>
 <main>
   <header>
     <div><div class="tag">Local arcade · hand tracking</div><h1>Hand Pong</h1></div>
-    <div class="tag">First to 7</div>
+    <div class="header-actions"><div class="tag">First to 7</div><button id="fullscreenButton" style="width:auto;margin:0">Full screen</button></div>
   </header>
   <div class="layout">
     <section class="card game-card" aria-label="Pong game">
       <div class="scorebar"><span>YOU <b class="score human" id="humanScore">0</b></span><span>TRACKER <b class="score bot" id="aiScore">0</b></span></div>
       <canvas id="game" width="1000" height="600" aria-label="Pong playfield"></canvas>
-      <div class="game-hint"><span>Move your hand up and down · W/S or ↑/↓ also work</span><span id="gameMessage">Get ready</span></div>
+      <div class="game-hint"><span>Move your hand up and down · W/S or ↑/↓ also work</span><span id="gameMessage">Start camera calibration to begin</span></div>
     </section>
-    <aside>
+    <aside aria-label="Game and device controls">
       <section class="card side-card">
         <h2>Human paddle · camera</h2>
-        <p>Allow camera access, then move your hand vertically in view. Your wrist position controls the left paddle.</p>
-        <button class="primary" id="cameraButton">Start hand control</button>
-        <div class="status"><i class="dot" id="cameraDot"></i><span id="cameraStatus">Camera off — keyboard and mouse controls are ready.</span></div>
-        <div class="video-wrap" id="videoWrap"><video id="cameraVideo" playsinline muted></video></div>
-        <div class="divider"></div>
-        <div class="control-note"><strong>No camera?</strong> Move the mouse over the playfield, or use W/S and the arrow keys.</div>
-      </section>
-      <section class="card side-card">
-        <h2>AI paddle · ESP32 arm</h2>
-        <p>The right paddle tracks the ball. Connect a Web Serial-capable browser to stream the matching servo angle to your ESP32.</p>
-        <button id="serialButton">Connect ESP32</button>
+        <p>Start tracking and confirm the live keypoints before beginning. Keep your hand inside the camera frame.</p>
+        <button class="primary" id="cameraButton">Start camera &amp; calibrate</button>
+        <div class="status"><i class="dot" id="cameraDot"></i><span id="cameraStatus">Camera off — start tracking before the game.</span></div>
+        <div class="video-wrap" id="videoWrap"><video id="cameraVideo" playsinline muted></video><canvas id="handOverlay" aria-label="Detected hand keypoints"></canvas></div>
+        <button id="startButton" disabled>Start game</button>
+        <div class="button-row"><button id="restartButton">Restart game</button><button id="serialButton">Connect ESP32</button></div>
         <div class="status"><i class="dot" id="serialDot"></i><span id="serialStatus">Not connected. Serial support requires Chrome or Edge on desktop.</span></div>
         <div class="divider"></div>
+        <div class="control-note"><strong>No camera?</strong> You can still play with mouse or W/S and the arrow keys after pressing Start game.</div>
+      </section>
+      <section class="card side-card">
+        <h2>ESP32 servo settings</h2>
+        <p>The tracker paddle streams its position to a connected ESP32.</p>
         <label class="range-row" for="minAngle"><span>Servo minimum angle</span><input id="minAngle" type="number" min="0" max="180" value="20"></label>
         <label class="range-row" for="maxAngle"><span>Servo maximum angle</span><input id="maxAngle" type="number" min="0" max="180" value="160"></label>
-        <p class="small">Sends <code>ANGLE:nnn\n</code> at 115200 baud. Your ESP32 firmware must read newline-terminated angle commands and drive the servo. Use a suitable external servo supply and common ground.</p>
+        <p class="small">Sends <code>ANGLE:nnn\n</code> at 115200 baud. Use a suitable external servo supply and common ground.</p>
       </section>
     </aside>
   </div>
-  <p class="footer">The game runs in this page. Camera access generally requires HTTPS or localhost; hand tracking loads its library from a CDN.</p>
+  <p class="footer">Camera access generally requires HTTPS or localhost. Hand tracking loads its library from a CDN.</p>
 </main>
 <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous"></script>
 <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
@@ -90,40 +103,49 @@
 (() => {
   'use strict';
   const W = 1000, H = 600, canvas = document.getElementById('game'), ctx = canvas.getContext('2d');
-  const paddle = { w: 16, h: 112, inset: 36, humanY: H / 2, aiY: H / 2, aiSpeed: 480 };
-  const ball = { x: W / 2, y: H / 2, r: 10, vx: 0, vy: 0, speed: 500 };
+  const paddle = { w: 16, h: 112, inset: 36, humanY: H / 2, aiY: H / 2, aiSpeed: 360 };
+  const INITIAL_BALL_SPEED = 360;
+  const ball = { x: W / 2, y: H / 2, r: 10, vx: 0, vy: 0, speed: INITIAL_BALL_SPEED };
   const scores = { human: 0, ai: 0 };
-  let running = true, lastTime = 0, serveTimer = 0, handTarget = null, camera = null;
+  let running = false, lastTime = 0, serveTimer = 0, pendingServe = 1, handTarget = null, camera = null, hands = null, handDetected = false;
   let serialPort = null, serialWriter = null, serialQueue = Promise.resolve(), lastSentAngle = -999, lastSentAt = 0;
   const $ = id => document.getElementById(id);
   const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
+  const HAND_CONNECTIONS = [
+    [0,1],[1,2],[2,3],[3,4], [0,5],[5,6],[6,7],[7,8], [5,9],[9,10],[10,11],[11,12],
+    [9,13],[13,14],[14,15],[15,16], [13,17],[17,18],[18,19],[19,20],[0,17]
+  ];
 
   function updateScore() {
     $('humanScore').textContent = scores.human;
     $('aiScore').textContent = scores.ai;
   }
   function serve(direction) {
-    ball.x = W / 2; ball.y = H / 2;
+    ball.x = W / 2; ball.y = H / 2; ball.speed = INITIAL_BALL_SPEED;
     const angle = (Math.random() * .75 - .375);
     ball.vx = Math.cos(angle) * ball.speed * direction;
     ball.vy = Math.sin(angle) * ball.speed;
-    serveTimer = .75;
+    serveTimer = .65;
   }
   function setStatus(dotId, textId, text, state) {
     $(textId).textContent = text;
     $(dotId).className = 'dot' + (state ? ' ' + state : '');
   }
   function scored(side) {
-    scores[side]++;
+    // Freeze immediately so one ball leaving the playfield can only award one point.
+    if (!running || serveTimer > 0) return;
+    scores[side] += 1;
     updateScore();
     const done = scores[side] >= 7;
     running = !done;
-    $('gameMessage').textContent = done ? (side === 'human' ? 'You win! Refresh to play again.' : 'Tracker wins! Refresh to play again.') : 'Point — serving soon';
-    if (!done) setTimeout(() => { if (running) serve(side === 'human' ? 1 : -1); }, 800);
+    ball.vx = 0; ball.vy = 0;
+    $('gameMessage').textContent = done ? (side === 'human' ? 'You win! Press Restart game to play again.' : 'Tracker wins! Press Restart game to play again.') : 'Point — serving soon';
+    if (!done) {
+      pendingServe = side === 'human' ? 1 : -1;
+      serveTimer = .8;
+    }
   }
-
   function moveAI(dt) {
-    // Simple ball tracker: follow the current ball height, with a speed limit.
     const diff = ball.y - paddle.aiY;
     paddle.aiY += clamp(diff, -paddle.aiSpeed * dt, paddle.aiSpeed * dt);
     paddle.aiY = clamp(paddle.aiY, paddle.h / 2, H - paddle.h / 2);
@@ -134,7 +156,11 @@
     if (handTarget !== null) paddle.humanY += (handTarget - paddle.humanY) * Math.min(1, dt * 12);
     paddle.humanY = clamp(paddle.humanY, paddle.h / 2, H - paddle.h / 2);
     moveAI(dt);
-    if (serveTimer > 0) { serveTimer -= dt; return; }
+    if (serveTimer > 0) {
+      serveTimer -= dt;
+      if (serveTimer <= 0) serve(pendingServe);
+      return;
+    }
     ball.x += ball.vx * dt; ball.y += ball.vy * dt;
     if (ball.y - ball.r < 0 || ball.y + ball.r > H) { ball.vy *= -1; ball.y = clamp(ball.y, ball.r, H - ball.r); }
     const leftX = paddle.inset, rightX = W - paddle.inset - paddle.w;
@@ -145,12 +171,12 @@
       ball.x = rightX - ball.r; bounceFromPaddle(paddle.aiY, 1);
     }
     if (ball.x < -ball.r) scored('ai');
-    if (ball.x > W + ball.r) scored('human');
+    else if (ball.x > W + ball.r) scored('human');
   }
   function bounceFromPaddle(center, direction) {
     const offset = clamp((ball.y - center) / (paddle.h / 2), -1, 1);
     const angle = offset * 1.05;
-    ball.speed = Math.min(ball.speed + 18, 850);
+    ball.speed = Math.min(ball.speed + 6, 480);
     ball.vx = Math.cos(angle) * ball.speed * direction;
     ball.vy = Math.sin(angle) * ball.speed;
   }
@@ -168,14 +194,15 @@
     }
     if (!running) {
       ctx.fillStyle = '#07111fbb'; ctx.fillRect(0, 0, W, H);
-      ctx.fillStyle = '#fff'; ctx.font = '800 42px system-ui'; ctx.textAlign = 'center'; ctx.fillText(scores.human >= 7 ? 'YOU WIN!' : 'TRACKER WINS', W / 2, H / 2);
+      ctx.fillStyle = '#fff'; ctx.font = '800 34px system-ui'; ctx.textAlign = 'center';
+      const message = scores.human >= 7 ? 'YOU WIN!' : scores.ai >= 7 ? 'TRACKER WINS' : handDetected ? 'READY — PRESS START GAME' : 'START CAMERA TO CALIBRATE';
+      ctx.fillText(message, W / 2, H / 2);
     }
   }
   function frame(now) {
     const dt = Math.min((now - (lastTime || now)) / 1000, .04); lastTime = now;
     update(dt); draw(); requestAnimationFrame(frame);
   }
-
   canvas.addEventListener('pointermove', e => {
     if (e.pointerType === 'mouse' && handTarget === null) {
       const rect = canvas.getBoundingClientRect();
@@ -189,41 +216,88 @@
     if (key === 'arrowdown' || key === 's') { handTarget = null; paddle.humanY += 34; }
   });
 
+  function drawHand(landmarks) {
+    const overlay = $('handOverlay'), video = $('cameraVideo');
+    const width = video.videoWidth || 1280, height = video.videoHeight || 720;
+    if (overlay.width !== width || overlay.height !== height) { overlay.width = width; overlay.height = height; }
+    const drawCtx = overlay.getContext('2d');
+    drawCtx.clearRect(0, 0, width, height);
+    if (!landmarks) return;
+    // Mirror landmark coordinates to match the mirrored camera preview.
+    drawCtx.lineWidth = Math.max(3, width / 240);
+    drawCtx.strokeStyle = '#53e0d0';
+    drawCtx.fillStyle = '#ff6b91';
+    for (const [a, b] of HAND_CONNECTIONS) {
+      drawCtx.beginPath();
+      drawCtx.moveTo((1 - landmarks[a].x) * width, landmarks[a].y * height);
+      drawCtx.lineTo((1 - landmarks[b].x) * width, landmarks[b].y * height);
+      drawCtx.stroke();
+    }
+    for (const point of landmarks) {
+      drawCtx.beginPath(); drawCtx.arc((1 - point.x) * width, point.y * height, Math.max(4, width / 160), 0, Math.PI * 2); drawCtx.fill();
+    }
+  }
   async function startCamera() {
     const button = $('cameraButton'); button.disabled = true;
     try {
       if (!window.Hands || !window.Camera) throw new Error('Hand-tracking libraries did not load. Check your internet connection and reload.');
       const video = $('cameraVideo');
-      const hands = new Hands({ locateFile: file => `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}` });
+      hands = new Hands({ locateFile: file => `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}` });
       hands.setOptions({ maxNumHands: 1, modelComplexity: 1, minDetectionConfidence: .6, minTrackingConfidence: .55 });
       hands.onResults(results => {
         const landmarks = results.multiHandLandmarks && results.multiHandLandmarks[0];
+        drawHand(landmarks || null);
         if (landmarks) {
+          handDetected = true;
           handTarget = landmarks[0].y * H;
-          setStatus('cameraDot', 'cameraStatus', 'Hand detected — move vertically to control your paddle.', 'ok');
+          $('startButton').disabled = false;
+          setStatus('cameraDot', 'cameraStatus', 'Hand detected — keypoints are visible. Press Start game when ready.', 'ok');
         } else {
           handTarget = null;
-          setStatus('cameraDot', 'cameraStatus', 'Camera on — show one hand to the camera.', 'warn');
+          setStatus('cameraDot', 'cameraStatus', 'Camera on — show one hand; keypoints will appear when detected.', 'warn');
         }
       });
-      camera = new Camera(video, { onFrame: async () => { await hands.send({ image: video }); }, width: 640, height: 480 });
-      await camera.start();
+      camera = new Camera(video, { onFrame: async () => { await hands.send({ image: video }); }, width: 1280, height: 720 });
       $('videoWrap').classList.add('visible');
+      await camera.start();
       button.textContent = 'Camera running';
-      setStatus('cameraDot', 'cameraStatus', 'Camera on — show one hand to the camera.', 'ok');
+      setStatus('cameraDot', 'cameraStatus', 'Camera on — show one hand; keypoints will appear when detected.', 'warn');
     } catch (error) {
       button.disabled = false;
       setStatus('cameraDot', 'cameraStatus', error.message || 'Could not start camera. Check permissions and use HTTPS or localhost.', 'warn');
     }
   }
   $('cameraButton').addEventListener('click', startCamera);
+  function beginGame() {
+    running = true;
+    serveTimer = 0;
+    $('gameMessage').textContent = 'Game on';
+    serve(Math.random() < .5 ? -1 : 1);
+  }
+  $('startButton').addEventListener('click', beginGame);
+  $('restartButton').addEventListener('click', () => {
+    scores.human = 0; scores.ai = 0; updateScore();
+    paddle.humanY = H / 2; paddle.aiY = H / 2;
+    ball.speed = INITIAL_BALL_SPEED; ball.x = W / 2; ball.y = H / 2; ball.vx = 0; ball.vy = 0;
+    if (handDetected) beginGame();
+    else {
+      running = false; serveTimer = 0;
+      $('gameMessage').textContent = 'Start camera calibration to begin';
+    }
+  });
+  $('fullscreenButton').addEventListener('click', async () => {
+    try {
+      if (!document.fullscreenElement) await document.documentElement.requestFullscreen();
+      else await document.exitFullscreen();
+    } catch (_) { $('gameMessage').textContent = 'Full screen is unavailable in this browser.'; }
+  });
+  document.addEventListener('fullscreenchange', () => { $('fullscreenButton').textContent = document.fullscreenElement ? 'Exit full screen' : 'Full screen'; });
 
   function servoAngle() {
     let min = clamp(Number($('minAngle').value) || 0, 0, 180);
     let max = clamp(Number($('maxAngle').value) || 180, 0, 180);
     if (max < min) [min, max] = [max, min];
-    const normalized = paddle.aiY / H;
-    return Math.round(min + normalized * (max - min));
+    return Math.round(min + (paddle.aiY / H) * (max - min));
   }
   function sendArmPosition() {
     if (!serialWriter) return;
@@ -249,7 +323,7 @@
       await serialPort.open({ baudRate: 115200 });
       serialWriter = serialPort.writable.getWriter(); lastSentAngle = -999;
       button.textContent = 'Disconnect ESP32';
-      setStatus('serialDot', 'serialStatus', 'Connected — streaming AI paddle angle.', 'ok');
+      setStatus('serialDot', 'serialStatus', 'Connected — streaming tracker paddle angle.', 'ok');
       sendArmPosition();
       serialPort.addEventListener('disconnect', () => {
         serialWriter = null; serialPort = null; button.textContent = 'Connect ESP32'; button.disabled = false;
@@ -262,7 +336,6 @@
   }
   $('serialButton').addEventListener('click', toggleSerial);
 
-  serve(Math.random() < .5 ? -1 : 1);
   requestAnimationFrame(frame);
 })();
 </script>
