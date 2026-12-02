@@ -27,7 +27,7 @@
     .side-card { padding:13px; }
     h2 { margin:0 0 7px; font-size:1rem; }
     p { margin:6px 0; color:var(--muted); font-size:.82rem; }
-    button { display:block; width:100%; margin-top:8px; border:1px solid #3b5672; border-radius:9px; padding:9px 11px; background:#172a40; color:var(--text); font:inherit; font-weight:700; cursor:pointer; transition:transform .15s,background .15s; }
+    button { display:block; width:100%; margin-top:8px; border:1px solid #3b5672; border-radius:9px; padding:9px 11px; background:#172a40; color:var(--text); font:inherit; font-weight:700; cursor:pointer; transition:background .15s,border-color .15s,transform .15s; }
     button:hover:not(:disabled) { background:#203b56; border-color:#607f9e; transform:translateY(-1px); }
     button.primary { color:#061b1b; border-color:var(--cyan); background:var(--cyan); }
     button.primary:hover:not(:disabled) { background:#7cecdf; }
@@ -71,20 +71,20 @@
     <section class="card game-card" aria-label="Pong game">
       <div class="scorebar"><span>YOU <b class="score human" id="humanScore">0</b></span><span>TRACKER <b class="score bot" id="aiScore">0</b></span></div>
       <canvas id="game" width="1000" height="600" aria-label="Pong playfield"></canvas>
-      <div class="game-hint"><span>Move your hand up and down · W/S or ↑/↓ also work</span><span id="gameMessage">Start camera calibration to begin</span></div>
+      <div class="game-hint"><span>Move with W/S or ↑/↓ · camera tracking optional</span><span id="gameMessage">Press Serve to start</span></div>
     </section>
     <aside aria-label="Game and device controls">
       <section class="card side-card">
-        <h2>Human paddle · camera</h2>
-        <p>Start tracking and confirm the live keypoints before beginning. Keep your hand inside the camera frame.</p>
+        <h2>Human paddle · optional camera</h2>
+        <p>Play without the arm or camera using W/S or the arrow keys. Camera hand tracking is optional.</p>
         <button class="primary" id="cameraButton">Start camera &amp; calibrate</button>
-        <div class="status"><i class="dot" id="cameraDot"></i><span id="cameraStatus">Camera off — start tracking before the game.</span></div>
+        <div class="status"><i class="dot" id="cameraDot"></i><span id="cameraStatus">Camera off — keyboard play is ready.</span></div>
         <div class="video-wrap" id="videoWrap"><video id="cameraVideo" playsinline muted></video><canvas id="handOverlay" aria-label="Detected hand keypoints"></canvas></div>
-        <button id="startButton" disabled>Start game</button>
+        <button class="primary" id="serveButton">Serve / Start game</button>
         <div class="button-row"><button id="restartButton">Restart game</button><button id="serialButton">Connect ESP32</button></div>
         <div class="status"><i class="dot" id="serialDot"></i><span id="serialStatus">Not connected. Serial support requires Chrome or Edge on desktop.</span></div>
         <div class="divider"></div>
-        <div class="control-note"><strong>No camera?</strong> You can still play with mouse or W/S and the arrow keys after pressing Start game.</div>
+        <div class="control-note"><strong>No arm required.</strong> Press Serve / Start game, then use W/S or ↑/↓ to move your paddle. Mouse paddle control is disabled.</div>
       </section>
       <section class="card side-card">
         <h2>ESP32 servo settings</h2>
@@ -107,14 +107,11 @@
   const INITIAL_BALL_SPEED = 360;
   const ball = { x: W / 2, y: H / 2, r: 10, vx: 0, vy: 0, speed: INITIAL_BALL_SPEED };
   const scores = { human: 0, ai: 0 };
-  let running = false, lastTime = 0, serveTimer = 0, pendingServe = 1, handTarget = null, camera = null, hands = null, handDetected = false;
+  let running = false, lastTime = 0, serveTimer = 0, pendingServe = 1, handTarget = null, camera = null, hands = null, handDetected = false, keyboardControl = false;
   let serialPort = null, serialWriter = null, serialQueue = Promise.resolve(), lastSentAngle = -999, lastSentAt = 0;
   const $ = id => document.getElementById(id);
   const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
-  const HAND_CONNECTIONS = [
-    [0,1],[1,2],[2,3],[3,4], [0,5],[5,6],[6,7],[7,8], [5,9],[9,10],[10,11],[11,12],
-    [9,13],[13,14],[14,15],[15,16], [13,17],[17,18],[18,19],[19,20],[0,17]
-  ];
+  const HAND_CONNECTIONS = [[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[5,9],[9,10],[10,11],[11,12],[9,13],[13,14],[14,15],[15,16],[13,17],[17,18],[18,19],[19,20],[0,17]];
 
   function updateScore() {
     $('humanScore').textContent = scores.human;
@@ -122,7 +119,7 @@
   }
   function serve(direction) {
     ball.x = W / 2; ball.y = H / 2; ball.speed = INITIAL_BALL_SPEED;
-    const angle = (Math.random() * .75 - .375);
+    const angle = Math.random() * .75 - .375;
     ball.vx = Math.cos(angle) * ball.speed * direction;
     ball.vy = Math.sin(angle) * ball.speed;
     serveTimer = .65;
@@ -132,18 +129,17 @@
     $(dotId).className = 'dot' + (state ? ' ' + state : '');
   }
   function scored(side) {
-    // Freeze immediately so one ball leaving the playfield can only award one point.
     if (!running || serveTimer > 0) return;
     scores[side] += 1;
     updateScore();
     const done = scores[side] >= 7;
-    running = !done;
+    running = false;
+    serveTimer = 0;
     ball.vx = 0; ball.vy = 0;
-    $('gameMessage').textContent = done ? (side === 'human' ? 'You win! Press Restart game to play again.' : 'Tracker wins! Press Restart game to play again.') : 'Point — serving soon';
-    if (!done) {
-      pendingServe = side === 'human' ? 1 : -1;
-      serveTimer = .8;
-    }
+    $('serveButton').disabled = done;
+    $('serveButton').textContent = done ? 'Game over' : 'Serve';
+    $('gameMessage').textContent = done ? (side === 'human' ? 'You win! Press Restart game to play again.' : 'Tracker wins! Press Restart game to play again.') : 'Point scored — press Serve for the next point';
+    if (!done) pendingServe = side === 'human' ? 1 : -1;
   }
   function moveAI(dt) {
     const diff = ball.y - paddle.aiY;
@@ -153,14 +149,10 @@
   }
   function update(dt) {
     if (!running) return;
-    if (handTarget !== null) paddle.humanY += (handTarget - paddle.humanY) * Math.min(1, dt * 12);
+    if (!keyboardControl && handTarget !== null) paddle.humanY += (handTarget - paddle.humanY) * Math.min(1, dt * 12);
     paddle.humanY = clamp(paddle.humanY, paddle.h / 2, H - paddle.h / 2);
     moveAI(dt);
-    if (serveTimer > 0) {
-      serveTimer -= dt;
-      if (serveTimer <= 0) serve(pendingServe);
-      return;
-    }
+    if (serveTimer > 0) { serveTimer = Math.max(0, serveTimer - dt); return; }
     ball.x += ball.vx * dt; ball.y += ball.vy * dt;
     if (ball.y - ball.r < 0 || ball.y + ball.r > H) { ball.vy *= -1; ball.y = clamp(ball.y, ball.r, H - ball.r); }
     const leftX = paddle.inset, rightX = W - paddle.inset - paddle.w;
@@ -174,28 +166,24 @@
     else if (ball.x > W + ball.r) scored('human');
   }
   function bounceFromPaddle(center, direction) {
-    const offset = clamp((ball.y - center) / (paddle.h / 2), -1, 1);
-    const angle = offset * 1.05;
+    const offset = clamp((ball.y - center) / (paddle.h / 2), -1, 1), angle = offset * 1.05;
     ball.speed = Math.min(ball.speed + 6, 480);
     ball.vx = Math.cos(angle) * ball.speed * direction;
     ball.vy = Math.sin(angle) * ball.speed;
   }
   function draw() {
-    ctx.clearRect(0, 0, W, H);
-    ctx.fillStyle = '#081421'; ctx.fillRect(0, 0, W, H);
+    ctx.clearRect(0, 0, W, H); ctx.fillStyle = '#081421'; ctx.fillRect(0, 0, W, H);
     ctx.setLineDash([12, 14]); ctx.strokeStyle = '#294057'; ctx.lineWidth = 3;
     ctx.beginPath(); ctx.moveTo(W / 2, 0); ctx.lineTo(W / 2, H); ctx.stroke(); ctx.setLineDash([]);
     const lx = paddle.inset, rx = W - paddle.inset - paddle.w;
     ctx.shadowBlur = 20; ctx.shadowColor = '#53e0d088'; ctx.fillStyle = '#53e0d0'; ctx.fillRect(lx, paddle.humanY - paddle.h / 2, paddle.w, paddle.h);
     ctx.shadowColor = '#ff6b9188'; ctx.fillStyle = '#ff6b91'; ctx.fillRect(rx, paddle.aiY - paddle.h / 2, paddle.w, paddle.h);
     ctx.shadowBlur = 15; ctx.shadowColor = '#fff'; ctx.fillStyle = '#f5fbff'; ctx.beginPath(); ctx.arc(ball.x, ball.y, ball.r, 0, Math.PI * 2); ctx.fill(); ctx.shadowBlur = 0;
-    if (serveTimer > 0 && running) {
-      ctx.fillStyle = '#d7e5f4'; ctx.font = '600 20px system-ui'; ctx.textAlign = 'center'; ctx.fillText('READY', W / 2, H / 2 - 38);
-    }
+    if (serveTimer > 0 && running) { ctx.fillStyle = '#d7e5f4'; ctx.font = '600 20px system-ui'; ctx.textAlign = 'center'; ctx.fillText('READY', W / 2, H / 2 - 38); }
     if (!running) {
       ctx.fillStyle = '#07111fbb'; ctx.fillRect(0, 0, W, H);
       ctx.fillStyle = '#fff'; ctx.font = '800 34px system-ui'; ctx.textAlign = 'center';
-      const message = scores.human >= 7 ? 'YOU WIN!' : scores.ai >= 7 ? 'TRACKER WINS' : handDetected ? 'READY — PRESS START GAME' : 'START CAMERA TO CALIBRATE';
+      const message = scores.human >= 7 ? 'YOU WIN!' : scores.ai >= 7 ? 'TRACKER WINS' : (scores.human || scores.ai) ? 'PRESS SERVE FOR NEXT POINT' : 'PRESS SERVE TO START';
       ctx.fillText(message, W / 2, H / 2);
     }
   }
@@ -203,39 +191,22 @@
     const dt = Math.min((now - (lastTime || now)) / 1000, .04); lastTime = now;
     update(dt); draw(); requestAnimationFrame(frame);
   }
-  canvas.addEventListener('pointermove', e => {
-    if (e.pointerType === 'mouse' && handTarget === null) {
-      const rect = canvas.getBoundingClientRect();
-      paddle.humanY = clamp((e.clientY - rect.top) / rect.height * H, paddle.h / 2, H - paddle.h / 2);
-    }
-  });
   window.addEventListener('keydown', e => {
     const key = e.key.toLowerCase();
     if (['arrowup','arrowdown','w','s'].includes(key)) e.preventDefault();
-    if (key === 'arrowup' || key === 'w') { handTarget = null; paddle.humanY -= 34; }
-    if (key === 'arrowdown' || key === 's') { handTarget = null; paddle.humanY += 34; }
+    if (key === 'arrowup' || key === 'w') { keyboardControl = true; paddle.humanY = clamp(paddle.humanY - 34, paddle.h / 2, H - paddle.h / 2); }
+    if (key === 'arrowdown' || key === 's') { keyboardControl = true; paddle.humanY = clamp(paddle.humanY + 34, paddle.h / 2, H - paddle.h / 2); }
   });
 
   function drawHand(landmarks) {
     const overlay = $('handOverlay'), video = $('cameraVideo');
     const width = video.videoWidth || 1280, height = video.videoHeight || 720;
     if (overlay.width !== width || overlay.height !== height) { overlay.width = width; overlay.height = height; }
-    const drawCtx = overlay.getContext('2d');
-    drawCtx.clearRect(0, 0, width, height);
+    const drawCtx = overlay.getContext('2d'); drawCtx.clearRect(0, 0, width, height);
     if (!landmarks) return;
-    // Mirror landmark coordinates to match the mirrored camera preview.
-    drawCtx.lineWidth = Math.max(3, width / 240);
-    drawCtx.strokeStyle = '#53e0d0';
-    drawCtx.fillStyle = '#ff6b91';
-    for (const [a, b] of HAND_CONNECTIONS) {
-      drawCtx.beginPath();
-      drawCtx.moveTo((1 - landmarks[a].x) * width, landmarks[a].y * height);
-      drawCtx.lineTo((1 - landmarks[b].x) * width, landmarks[b].y * height);
-      drawCtx.stroke();
-    }
-    for (const point of landmarks) {
-      drawCtx.beginPath(); drawCtx.arc((1 - point.x) * width, point.y * height, Math.max(4, width / 160), 0, Math.PI * 2); drawCtx.fill();
-    }
+    drawCtx.lineWidth = Math.max(3, width / 240); drawCtx.strokeStyle = '#53e0d0'; drawCtx.fillStyle = '#ff6b91';
+    for (const [a, b] of HAND_CONNECTIONS) { drawCtx.beginPath(); drawCtx.moveTo((1 - landmarks[a].x) * width, landmarks[a].y * height); drawCtx.lineTo((1 - landmarks[b].x) * width, landmarks[b].y * height); drawCtx.stroke(); }
+    for (const point of landmarks) { drawCtx.beginPath(); drawCtx.arc((1 - point.x) * width, point.y * height, Math.max(4, width / 160), 0, Math.PI * 2); drawCtx.fill(); }
   }
   async function startCamera() {
     const button = $('cameraButton'); button.disabled = true;
@@ -249,19 +220,17 @@
         drawHand(landmarks || null);
         if (landmarks) {
           handDetected = true;
-          handTarget = landmarks[0].y * H;
-          $('startButton').disabled = false;
-          setStatus('cameraDot', 'cameraStatus', 'Hand detected — keypoints are visible. Press Start game when ready.', 'ok');
+          if (!keyboardControl) handTarget = landmarks[0].y * H;
+          setStatus('cameraDot', 'cameraStatus', keyboardControl ? 'Hand detected — keyboard control is active.' : 'Hand detected — camera control is active.', 'ok');
         } else {
           handTarget = null;
-          setStatus('cameraDot', 'cameraStatus', 'Camera on — show one hand; keypoints will appear when detected.', 'warn');
+          setStatus('cameraDot', 'cameraStatus', 'Camera on — show one hand, or keep playing with the keyboard.', 'warn');
         }
       });
       camera = new Camera(video, { onFrame: async () => { await hands.send({ image: video }); }, width: 1280, height: 720 });
-      $('videoWrap').classList.add('visible');
-      await camera.start();
+      $('videoWrap').classList.add('visible'); await camera.start();
       button.textContent = 'Camera running';
-      setStatus('cameraDot', 'cameraStatus', 'Camera on — show one hand; keypoints will appear when detected.', 'warn');
+      setStatus('cameraDot', 'cameraStatus', 'Camera on — show one hand, or keep playing with the keyboard.', 'warn');
     } catch (error) {
       button.disabled = false;
       setStatus('cameraDot', 'cameraStatus', error.message || 'Could not start camera. Check permissions and use HTTPS or localhost.', 'warn');
@@ -269,33 +238,30 @@
   }
   $('cameraButton').addEventListener('click', startCamera);
   function beginGame() {
+    if (scores.human >= 7 || scores.ai >= 7) return;
     running = true;
-    serveTimer = 0;
+    serve(pendingServe);
+    $('serveButton').disabled = true;
+    $('serveButton').textContent = 'Game in progress';
     $('gameMessage').textContent = 'Game on';
-    serve(Math.random() < .5 ? -1 : 1);
   }
-  $('startButton').addEventListener('click', beginGame);
+  $('serveButton').addEventListener('click', beginGame);
   $('restartButton').addEventListener('click', () => {
     scores.human = 0; scores.ai = 0; updateScore();
     paddle.humanY = H / 2; paddle.aiY = H / 2;
     ball.speed = INITIAL_BALL_SPEED; ball.x = W / 2; ball.y = H / 2; ball.vx = 0; ball.vy = 0;
-    if (handDetected) beginGame();
-    else {
-      running = false; serveTimer = 0;
-      $('gameMessage').textContent = 'Start camera calibration to begin';
-    }
+    running = false; serveTimer = 0; pendingServe = Math.random() < .5 ? -1 : 1;
+    $('serveButton').disabled = false; $('serveButton').textContent = 'Serve / Start game';
+    $('gameMessage').textContent = 'Press Serve to start';
   });
   $('fullscreenButton').addEventListener('click', async () => {
-    try {
-      if (!document.fullscreenElement) await document.documentElement.requestFullscreen();
-      else await document.exitFullscreen();
-    } catch (_) { $('gameMessage').textContent = 'Full screen is unavailable in this browser.'; }
+    try { if (!document.fullscreenElement) await document.documentElement.requestFullscreen(); else await document.exitFullscreen(); }
+    catch (_) { $('gameMessage').textContent = 'Full screen is unavailable in this browser.'; }
   });
   document.addEventListener('fullscreenchange', () => { $('fullscreenButton').textContent = document.fullscreenElement ? 'Exit full screen' : 'Full screen'; });
 
   function servoAngle() {
-    let min = clamp(Number($('minAngle').value) || 0, 0, 180);
-    let max = clamp(Number($('maxAngle').value) || 180, 0, 180);
+    let min = clamp(Number($('minAngle').value) || 0, 0, 180), max = clamp(Number($('maxAngle').value) || 180, 0, 180);
     if (max < min) [min, max] = [max, min];
     return Math.round(min + (paddle.aiY / H) * (max - min));
   }
@@ -305,9 +271,7 @@
     if (angle === lastSentAngle || now - lastSentAt < 60) return;
     lastSentAngle = angle; lastSentAt = now;
     const bytes = new TextEncoder().encode(`ANGLE:${String(angle).padStart(3, '0')}\n`);
-    serialQueue = serialQueue.then(() => serialWriter ? serialWriter.write(bytes) : undefined).catch(error => {
-      setStatus('serialDot', 'serialStatus', `Serial write failed: ${error.message}`, 'warn');
-    });
+    serialQueue = serialQueue.then(() => serialWriter ? serialWriter.write(bytes) : undefined).catch(error => { setStatus('serialDot', 'serialStatus', `Serial write failed: ${error.message}`, 'warn'); });
   }
   async function toggleSerial() {
     const button = $('serialButton'); button.disabled = true;
@@ -315,16 +279,13 @@
       if (serialPort) {
         if (serialWriter) { await serialQueue; serialWriter.releaseLock(); serialWriter = null; }
         await serialPort.close(); serialPort = null; button.textContent = 'Connect ESP32';
-        setStatus('serialDot', 'serialStatus', 'Not connected.', '');
-        return;
+        setStatus('serialDot', 'serialStatus', 'Not connected.', ''); return;
       }
       if (!('serial' in navigator)) throw new Error('Web Serial is unavailable. Use Chrome or Edge on desktop over HTTPS or localhost.');
-      serialPort = await navigator.serial.requestPort();
-      await serialPort.open({ baudRate: 115200 });
+      serialPort = await navigator.serial.requestPort(); await serialPort.open({ baudRate: 115200 });
       serialWriter = serialPort.writable.getWriter(); lastSentAngle = -999;
       button.textContent = 'Disconnect ESP32';
-      setStatus('serialDot', 'serialStatus', 'Connected — streaming tracker paddle angle.', 'ok');
-      sendArmPosition();
+      setStatus('serialDot', 'serialStatus', 'Connected — streaming tracker paddle angle.', 'ok'); sendArmPosition();
       serialPort.addEventListener('disconnect', () => {
         serialWriter = null; serialPort = null; button.textContent = 'Connect ESP32'; button.disabled = false;
         setStatus('serialDot', 'serialStatus', 'ESP32 disconnected.', 'warn');
@@ -335,7 +296,6 @@
     } finally { button.disabled = false; }
   }
   $('serialButton').addEventListener('click', toggleSerial);
-
   requestAnimationFrame(frame);
 })();
 </script>
